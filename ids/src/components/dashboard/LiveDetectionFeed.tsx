@@ -46,7 +46,7 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
             {events.map((evt, idx) => {
               const isHighRisk = evt.prob > 0.7;
               const isMediumRisk = evt.prob > 0.4 && evt.prob <= 0.7;
-              
+
               return (
                 <motion.div
                   key={`${evt.timestamp}-${evt.src}-${evt.dst}-${idx}`}
@@ -60,12 +60,12 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
                   )}
                 >
                   <div className="col-span-1 text-slate-500">
-                    {new Date(evt.timestamp * 1000).toLocaleTimeString([], { 
-                      hour12: false, 
+                    {new Date(evt.timestamp * 1000).toLocaleTimeString([], {
+                      hour12: false,
                       hour: '2-digit',
-                      minute: '2-digit', 
-                      second: '2-digit', 
-                      fractionalSecondDigits: 2 
+                      minute: '2-digit',
+                      second: '2-digit',
+                      fractionalSecondDigits: 2
                     })}
                   </div>
                   <div className="col-span-1 text-slate-300">{evt.src}</div>
@@ -81,8 +81,8 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
                       className={cn(
                         "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider",
                         isHighRisk ? "bg-rose-500/20 text-rose-400 border border-rose-500/30 shadow-[0_0_10px_rgba(244,63,94,0.2)]" :
-                        isMediumRisk ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" :
-                        "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                          isMediumRisk ? "bg-amber-500/20 text-amber-400 border border-amber-500/30" :
+                            "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                       )}
                     >
                       {(evt.prob * 100).toFixed(1)}%

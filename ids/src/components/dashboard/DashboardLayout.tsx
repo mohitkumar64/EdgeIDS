@@ -16,7 +16,7 @@ export default function DashboardLayout() {
   const throughput = isConnected ? Math.floor(Math.random() * 50 + stats.activeFlows * 1.5) : 0;
 
   return (
-    <div className="min-h-screen bg-[#020817] font-sans text-slate-50 selection:bg-indigo-500/30">
+    <div className="min-h-screen bg-[#0b1326] font-sans text-slate-50 selection:bg-[#3b82f6]/30">
       <TopNavBar isConnected={isConnected} throughput={throughput} />
       
       <main className="mx-auto max-w-[1600px] p-4 md:p-6 lg:p-8 space-y-6">

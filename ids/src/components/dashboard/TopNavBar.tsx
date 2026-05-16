@@ -1,67 +1,72 @@
-import { ShieldCheck, Wifi, WifiOff, Activity } from "lucide-react";
-import { motion } from "framer-motion";
+import { Activity, Shield, AlertTriangle, Menu } from "lucide-react";
 
 interface TopNavBarProps {
   isConnected: boolean;
-  throughput: number; // packets per second roughly
+  throughput: number;
 }
 
 export function TopNavBar({ isConnected, throughput }: TopNavBarProps) {
   return (
-    <nav className="sticky top-0 z-50 w-full border-b border-slate-800/60 bg-[#020817]/80 backdrop-blur-xl">
-      <div className="flex h-16 items-center justify-between px-6 lg:px-8">
+    <header className="sticky top-0 z-40 w-full border-b border-[#1e293b] bg-[#0b1326]/90 backdrop-blur-md">
+      <div className="w-full flex h-16 items-center justify-between px-6 md:px-8 lg:px-10">
         
-        {/* Logo Area */}
+        {/* Logo and Brand */}
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/20 to-blue-500/10 border border-indigo-500/20 shadow-[0_0_15px_rgba(99,102,241,0.1)]">
-            <ShieldCheck className="h-5 w-5 text-indigo-400" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#3b82f6]/10 border border-[#3b82f6]/20 shadow-[0_0_15px_rgba(59,130,246,0.15)]">
+            <Shield className="h-5 w-5 text-[#3b82f6]" />
           </div>
-          <div className="flex flex-col">
-            <span className="text-lg font-bold tracking-wider text-slate-100 uppercase leading-none">
-              EDGE<span className="text-indigo-400">IDS</span>
-            </span>
-            <span className="text-[10px] font-medium text-slate-500 uppercase tracking-widest mt-0.5">
-              Operations Center
-            </span>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[#dae2fd]">
+              Edge<span className="text-[#3b82f6]">IDS</span>
+            </h1>
+            <p className="text-[10px] font-mono text-[#8c909f] uppercase tracking-widest hidden sm:block">
+              Real-time Threat Intelligence
+            </p>
           </div>
         </div>
 
-        {/* Right side indicators */}
+        {/* Status Indicators */}
         <div className="flex items-center gap-6">
-          
-          {/* Throughput Indicator */}
-          <div className="hidden sm:flex items-center gap-2">
-            <Activity className="h-4 w-4 text-slate-400" />
-            <div className="flex flex-col items-end">
-              <span className="text-xs font-mono text-slate-300">{throughput} pps</span>
-              <span className="text-[10px] text-slate-500 uppercase tracking-wider">Network Rate</span>
+          {/* Connection Status */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex h-2.5 w-2.5">
+              {isConnected ? (
+                <>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10b981] opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#10b981]"></span>
+                </>
+              ) : (
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#64748b]"></span>
+              )}
+            </div>
+            <span className="text-xs font-medium text-[#dae2fd] hidden sm:block">
+              {isConnected ? "SYSTEM SECURE" : "CONNECTION LOST"}
+            </span>
+          </div>
+
+          {/* Throughput */}
+          <div className="hidden md:flex items-center gap-2 border-l border-[#1e293b] pl-6">
+            <Activity className="h-4 w-4 text-[#8c909f]" />
+            <div className="flex flex-col">
+              <span className="text-[10px] text-[#8c909f] uppercase font-mono">Network Traffic</span>
+              <span className="text-sm font-mono text-[#dae2fd]">
+                {throughput} <span className="text-[10px] text-[#424754]">REQ/S</span>
+              </span>
             </div>
           </div>
 
-          <div className="h-8 w-px bg-slate-800/60 hidden sm:block"></div>
-
-          {/* Connection Status */}
-          <motion.div 
-            layout
-            className={`flex items-center gap-2.5 px-3 py-1.5 rounded-full border ${
-              isConnected 
-                ? "bg-emerald-500/10 border-emerald-500/20 shadow-[0_0_10px_rgba(16,185,129,0.05)]" 
-                : "bg-rose-500/10 border-rose-500/20 shadow-[0_0_10px_rgba(244,63,94,0.05)]"
-            }`}
-          >
-            <div className="relative flex h-2 w-2">
-              {isConnected && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              )}
-              <span className={`relative inline-flex rounded-full h-2 w-2 ${isConnected ? "bg-emerald-500" : "bg-rose-500"}`}></span>
-            </div>
-            <span className={`text-xs font-medium tracking-wide ${isConnected ? "text-emerald-400" : "text-rose-400"}`}>
-              {isConnected ? " ACTIVE" : "DISCONNECTED"}
-            </span>
-          </motion.div>
+          {/* Alerts / Mobile Menu */}
+          <div className="flex items-center gap-3 border-l border-[#1e293b] pl-4 md:pl-6">
+            <button className="relative rounded-full p-2 hover:bg-[#1e293b] transition-colors">
+              <AlertTriangle className="h-5 w-5 text-[#8c909f]" />
+              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#3b82f6] shadow-[0_0_8px_#3b82f6]"></span>
+            </button>
+            <button className="md:hidden rounded-lg p-2 hover:bg-[#1e293b] text-[#dae2fd]">
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
         </div>
-
       </div>
-    </nav>
+    </header>
   );
 }
