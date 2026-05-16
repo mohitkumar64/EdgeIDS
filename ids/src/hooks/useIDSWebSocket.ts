@@ -1,0 +1,138 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+
+export interface IDSEvent {
+  timestamp: number;
+  src: string;
+  dst: string;
+  proto: string;
+  prob: number;
+  latency: number;
+}
+
+export interface IDSStats {
+  totalPackets: number;
+  activeFlows: number;
+  attacksDetected: number;
+  currentThreatLevel: "Low" | "Elevated" | "High" | "Critical";
+  avgLatency: number;
+  connectedIPs: string[];
+}
+
+const MAX_EVENTS = 200;
+
+export function useIDSWebSocket(url: string) {
+  const [events, setEvents] = useState<IDSEvent[]>([]);
+  const [isConnected, setIsConnected] = useState(false);
+  const [stats, setStats] = useState<IDSStats>({
+    totalPackets: 0,
+    activeFlows: 0,
+    attacksDetected: 0,
+    currentThreatLevel: "Low",
+    avgLatency: 0,
+    connectedIPs: [],
+  });
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Keep track of counts manually to avoid dependency loops in setState
+  const statsRef = useRef<IDSStats>({
+    totalPackets: 0,
+    activeFlows: 0,
+    attacksDetected: 0,
+    currentThreatLevel: "Low",
+    avgLatency: 0,
+    connectedIPs: [],
+  });
+
+  const ipSetRef = useRef<Set<string>>(new Set());
+
+  const connect = useCallback(() => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
+
+    try {
+      const ws = new WebSocket(url);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        setIsConnected(true);
+        if (reconnectTimeoutRef.current) {
+          clearTimeout(reconnectTimeoutRef.current);
+          reconnectTimeoutRef.current = null;
+        }
+      };
+
+      ws.onmessage = (messageEvent) => {
+        try {
+          const data: IDSEvent = JSON.parse(messageEvent.data);
+          // console.log("Received IDS event:", data);
+
+          setEvents((prev) => {
+            const newEvents = [data, ...prev];
+            if (newEvents.length > MAX_EVENTS) {
+              return newEvents.slice(0, MAX_EVENTS);
+            }
+            return newEvents;
+          });
+
+          // Update stats based on incoming event
+          const isAttack = data.prob >= 0.7;
+
+          if (!ipSetRef.current.has(data.src)) {
+            ipSetRef.current.add(data.src);
+          }
+          // if (!ipSetRef.current.has(data.dst)) {
+          //   ipSetRef.current.add(data.dst);
+          // }
+
+          statsRef.current = {
+            totalPackets: statsRef.current.totalPackets + 1,
+            activeFlows: Math.min(statsRef.current.activeFlows + Math.floor(Math.random() * 3), 150), // Simulate flows
+            attacksDetected: statsRef.current.attacksDetected + (isAttack ? 1 : 0),
+            currentThreatLevel: isAttack ? "High" : data.prob > 0.4 ? "Elevated" : "Low",
+            // rolling average latency
+            avgLatency: statsRef.current.avgLatency === 0
+              ? data.latency
+              : (statsRef.current.avgLatency * 0.9) + (data.latency * 0.1),
+            connectedIPs: Array.from(ipSetRef.current)
+          };
+
+          setStats({ ...statsRef.current });
+
+        } catch (err) {
+          console.error("Failed to parse WebSocket message:", err);
+        }
+      };
+
+      ws.onclose = () => {
+        setIsConnected(false);
+        // Attempt to reconnect after 3 seconds
+        reconnectTimeoutRef.current = setTimeout(() => {
+          connect();
+        }, 3000);
+      };
+
+      ws.onerror = () => {
+        ws.close(); // trigger onclose
+      };
+
+    } catch (e) {
+      console.error("WebSocket connection error:", e);
+    }
+  }, [url]);
+
+  useEffect(() => {
+    connect();
+
+    return () => {
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+      }
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
+  }, [connect]);
+
+  return { events, isConnected, stats };
+}
