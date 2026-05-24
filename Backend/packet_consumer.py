@@ -87,7 +87,7 @@ def consumer(que):
             # WAIT FOR FLOW TO GROW
             # -------------------------
 
-            if len(packets) < 20:
+            if len(packets) < 10:
                 continue
 
             # -------------------------

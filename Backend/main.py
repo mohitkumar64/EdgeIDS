@@ -1,3 +1,4 @@
+import os
 from queue import Queue
 from threading import Thread
 import time
@@ -5,6 +6,7 @@ import asyncio
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from queue import Full
+from pyngrok import ngrok
 import uvicorn
 from contextlib import asynccontextmanager
 
@@ -60,6 +62,10 @@ async def startup_event():
         asyncio.get_running_loop()
     )
 
+
+@app.get("/check")
+def check():
+    return {"status": "ok"}
 @app.post("/post")
 def add_queue(packet: Packet):
     data = packet.dict()
@@ -84,6 +90,7 @@ async def websocket_endpoint(websocket: WebSocket):
 
 if __name__ == "__main__":
     thread.start()
+    
     uvicorn.run(
         app,
         host="0.0.0.0",
