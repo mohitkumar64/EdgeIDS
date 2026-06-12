@@ -7,6 +7,8 @@ export interface IDSEvent {
   proto: string;
   prob: number;
   latency: number;
+  rule_triggered?: boolean;
+  threat_type?: "PORT_SCAN_VERTICAL" | "PORT_SCAN_HORIZONTAL" | "PORT_SCAN_COMPOSITE" | "SYN_FLOOD" | "VOLUMETRIC_FLOOD" | "LAND_ATTACK" | "STEALTH_SCAN" | "ICMP_FLOOD";
 }
 
 export interface IDSStats {
@@ -76,14 +78,14 @@ export function useIDSWebSocket(url: string) {
           });
 
           // Update stats based on incoming event
-          const isAttack = data.prob >= 0.7;
+          const isAttack = data.prob >= 0.7 || data.rule_triggered === true;
 
-          if (!ipSetRef.current.has(data.src)) {
+          if (data.src && data.src.startsWith("192.168.50.") && !ipSetRef.current.has(data.src)) {
             ipSetRef.current.add(data.src);
           }
-          // if (!ipSetRef.current.has(data.dst)) {
-          //   ipSetRef.current.add(data.dst);
-          // }
+          if (data.dst && data.dst.startsWith("192.168.50.") && !ipSetRef.current.has(data.dst)) {
+            ipSetRef.current.add(data.dst);
+          }
 
           statsRef.current = {
             totalPackets: statsRef.current.totalPackets + 1,

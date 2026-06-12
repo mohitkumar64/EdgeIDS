@@ -3,6 +3,17 @@ import { motion, AnimatePresence } from "framer-motion";
 import { IDSEvent } from "@/hooks/useIDSWebSocket";
 import { cn } from "@/lib/utils";
 
+const THREAT_LABELS: Record<string, string> = {
+  PORT_SCAN_VERTICAL: "Port Scan (V)",
+  PORT_SCAN_HORIZONTAL: "Port Scan (H)",
+  PORT_SCAN_COMPOSITE: "Port Scan (C)",
+  SYN_FLOOD: "SYN Flood",
+  VOLUMETRIC_FLOOD: "Vol. Flood",
+  LAND_ATTACK: "Land Attack",
+  STEALTH_SCAN: "Stealth Scan",
+  ICMP_FLOOD: "ICMP Flood"
+};
+
 interface LiveDetectionFeedProps {
   events: IDSEvent[];
 }
@@ -44,8 +55,8 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
         ) : (
           <AnimatePresence initial={false}>
             {events.map((evt, idx) => {
-              const isHighRisk = evt.prob > 0.7;
-              const isMediumRisk = evt.prob > 0.4 && evt.prob <= 0.7;
+              const isHighRisk = evt.prob > 0.7 || evt.rule_triggered === true;
+              const isMediumRisk = !isHighRisk && evt.prob > 0.4 && evt.prob <= 0.7;
 
               return (
                 <motion.div
@@ -85,7 +96,9 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
                             "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                       )}
                     >
-                      {(evt.prob * 100).toFixed(1)}%
+                      {evt.rule_triggered && evt.threat_type
+                        ? THREAT_LABELS[evt.threat_type] || evt.threat_type
+                        : `${(evt.prob * 100).toFixed(1)}%`}
                     </span>
                   </div>
                   <div className="col-span-1 text-right text-slate-500">

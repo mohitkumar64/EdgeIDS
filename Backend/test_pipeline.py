@@ -17,7 +17,7 @@ packet = {
     "psh_count": 0
 }
 
-feat = build_feature_vector(packet)
+feat = build_feature_vector([packet])
 
 print(feat)
 

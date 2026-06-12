@@ -3,6 +3,17 @@ import { IDSEvent } from "@/hooks/useIDSWebSocket";
 import { cn } from "@/lib/utils";
 import { useMemo } from "react";
 
+const THREAT_LABELS: Record<string, string> = {
+  PORT_SCAN_VERTICAL: "Vertical Port Scan",
+  PORT_SCAN_HORIZONTAL: "Horizontal Port Scan",
+  PORT_SCAN_COMPOSITE: "Composite Port Scan",
+  SYN_FLOOD: "SYN Flood Alert",
+  VOLUMETRIC_FLOOD: "Volumetric Flood",
+  LAND_ATTACK: "Land Attack Alert",
+  STEALTH_SCAN: "Stealth Scan Alert",
+  ICMP_FLOOD: "ICMP Flood Alert"
+};
+
 interface ThreatIntelligencePanelProps {
   events: IDSEvent[];
 }
@@ -12,7 +23,7 @@ export function ThreatIntelligencePanel({ events }: ThreatIntelligencePanelProps
   const topAttackers = useMemo(() => {
     const counts: Record<string, number> = {};
     events.forEach(e => {
-      if (e.prob > 0.6) {
+      if (e.prob > 0.6 || e.rule_triggered === true) {
         counts[e.src] = (counts[e.src] || 0) + 1;
       }
     });
@@ -22,7 +33,7 @@ export function ThreatIntelligencePanel({ events }: ThreatIntelligencePanelProps
   }, [events]);
 
   const recentCriticals = useMemo(() => {
-    return events.filter(e => e.prob > 0.8).slice(0, 3);
+    return events.filter(e => e.prob > 0.8 || e.rule_triggered === true).slice(0, 3);
   }, [events]);
 
   return (
@@ -69,6 +80,9 @@ export function ThreatIntelligencePanel({ events }: ThreatIntelligencePanelProps
                   </div>
                 </div>
               ))}
+              <div className="text-[9px] text-[#424754] font-mono mt-1 border-t border-[#1e293b]/30 pt-2 italic">
+                * Note: 1 ML request (REQ) represents 10 accumulated network packets.
+              </div>
             </div>
           )}
         </div>
@@ -88,7 +102,11 @@ export function ThreatIntelligencePanel({ events }: ThreatIntelligencePanelProps
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-2 text-[#ffb4ab]">
                       <Zap className="h-4 w-4" />
-                      <span className="text-[10px] font-bold tracking-wider uppercase">High Prob. Attack</span>
+                      <span className="text-[10px] font-bold tracking-wider uppercase">
+                        {evt.rule_triggered && evt.threat_type
+                          ? THREAT_LABELS[evt.threat_type] || evt.threat_type
+                          : "High Prob. Attack"}
+                      </span>
                     </div>
                     <span className="text-[10px] font-mono text-[#8c909f]">
                        {new Date(evt.timestamp * 1000).toLocaleTimeString([], { hour12: false })}

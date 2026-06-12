@@ -42,8 +42,10 @@ import numpy as np
 from feature_engineering import build_feature_vector
 from inference import predict_one
 from websocket_manager import manager
+from rules_detector import RulesEngine
 
 flow_state = {}
+rules_engine = RulesEngine()
 
 
 def consumer(que):
@@ -53,6 +55,24 @@ def consumer(que):
         try:
 
             packet = que.get()
+
+            # -------------------------
+            # RULE DETECTOR STAGE (Runs directly on packet arrival)
+            # -------------------------
+            triggered_threats = rules_engine.check_packet(packet)
+            for threat in triggered_threats:
+                alert_event = {
+                    "timestamp": time.time(),
+                    "src": packet["src_ip"],
+                    "dst": packet["dst_ip"],
+                    "proto": packet["protocol"],
+                    "prob": 0.0,  # Maintain pure ML score separated from rule alerts
+                    "latency": 0.0,
+                    "rule_triggered": True,
+                    "threat_type": threat
+                }
+                print("🚨 RULE TRIGGERED:", alert_event)
+                manager.broadcast_sync(alert_event)
 
             key = (
                 packet["src_ip"],
@@ -136,7 +156,7 @@ def consumer(que):
             # RESET FLOW
             # -------------------------
 
-            flow_state[key]["packets"] = []
+            flow_state[key]["packets"] = packets[-50:]
 
         except Exception as e:
 
