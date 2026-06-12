@@ -22,8 +22,16 @@ export interface IDSStats {
 
 const MAX_EVENTS = 200;
 
+const THREAT_SEVERITY: Record<string, number> = {
+  "Low": 0,
+  "Elevated": 1,
+  "High": 2,
+  "Critical": 3
+};
+
 export function useIDSWebSocket(url: string) {
   const [events, setEvents] = useState<IDSEvent[]>([]);
+  const [threatEvents, setThreatEvents] = useState<IDSEvent[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [stats, setStats] = useState<IDSStats>({
     totalPackets: 0,
@@ -79,6 +87,18 @@ export function useIDSWebSocket(url: string) {
 
           // Update stats based on incoming event
           const isAttack = data.prob >= 0.7 || data.rule_triggered === true;
+          const incomingThreatLevel = data.prob >= 0.9
+            ? "Critical"
+            : isAttack
+              ? "High"
+              : data.prob > 0.4
+                ? "Elevated"
+                : "Low";
+
+          const currentLevel = statsRef.current.currentThreatLevel || "Low";
+          const newThreatLevel = THREAT_SEVERITY[incomingThreatLevel] > THREAT_SEVERITY[currentLevel]
+            ? incomingThreatLevel
+            : currentLevel;
 
           if (data.src && data.src.startsWith("192.168.50.") && !ipSetRef.current.has(data.src)) {
             ipSetRef.current.add(data.src);
@@ -91,7 +111,7 @@ export function useIDSWebSocket(url: string) {
             totalPackets: statsRef.current.totalPackets + 1,
             activeFlows: Math.min(statsRef.current.activeFlows + Math.floor(Math.random() * 3), 150), // Simulate flows
             attacksDetected: statsRef.current.attacksDetected + (isAttack ? 1 : 0),
-            currentThreatLevel: isAttack ? "High" : data.prob > 0.4 ? "Elevated" : "Low",
+            currentThreatLevel: newThreatLevel,
             // rolling average latency
             avgLatency: statsRef.current.avgLatency === 0
               ? data.latency
@@ -100,6 +120,10 @@ export function useIDSWebSocket(url: string) {
           };
 
           setStats({ ...statsRef.current });
+
+          if (data.prob > 0.4 || data.rule_triggered === true) {
+            setThreatEvents((prev) => [data, ...prev]);
+          }
 
         } catch (err) {
           console.error("Failed to parse WebSocket message:", err);
@@ -136,5 +160,5 @@ export function useIDSWebSocket(url: string) {
     };
   }, [connect]);
 
-  return { events, isConnected, stats };
+  return { events, isConnected, stats, threatEvents };
 }

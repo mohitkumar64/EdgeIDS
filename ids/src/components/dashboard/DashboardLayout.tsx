@@ -9,7 +9,7 @@ import { DeviceActivityPanel } from "./DeviceActivityPanel";
 import { ThreatIntelligencePanel } from "./ThreatIntelligencePanel";
 
 export default function DashboardLayout() {
-  const { events, isConnected, stats } = useIDSWebSocket("ws://localhost:7000/ws");
+  const { events, isConnected, stats, threatEvents } = useIDSWebSocket("ws://localhost:7000/ws");
 
   // Approximate throughput: packets processed per second based on the active connections / random jitter
   // This could also be provided by the backend, but we mock it based on stats here for effect
@@ -38,7 +38,7 @@ export default function DashboardLayout() {
           {/* Right Column: Panels */}
           <div className="lg:col-span-4 xl:col-span-3 flex flex-col gap-6 h-full">
             <div className="h-[400px]">
-              <ThreatIntelligencePanel events={events} />
+              <ThreatIntelligencePanel events={threatEvents} />
             </div>
             <div className="flex-1 min-h-[300px]">
               <DeviceActivityPanel connectedIPs={stats.connectedIPs} />
