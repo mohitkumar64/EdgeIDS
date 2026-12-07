@@ -31,3 +31,5 @@ dist/
 
 # Test cache
 .pytest_cache/
+
+gateway-rules.sqlite3*

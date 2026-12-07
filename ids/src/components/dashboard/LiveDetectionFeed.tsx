@@ -14,11 +14,17 @@ const THREAT_LABELS: Record<string, string> = {
   ICMP_FLOOD: "ICMP Flood"
 };
 
+export type FeedEvent = Omit<IDSEvent, "prob" | "latency" | "threat_type"> & {
+  id?: string; prob: number | null; latency: number | null; threat_type?: string; dropped?: boolean;
+};
+
 interface LiveDetectionFeedProps {
-  events: IDSEvent[];
+  events: FeedEvent[];
+  connected?: boolean;
+  windowScores?: boolean;
 }
 
-export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
+export function LiveDetectionFeed({ events, connected = true, windowScores = false }: LiveDetectionFeedProps) {
   return (
     <div className="flex h-[600px] flex-col overflow-hidden rounded-2xl border border-slate-800/60 bg-[#020817]/60 shadow-2xl backdrop-blur-xl">
       <div className="flex items-center justify-between border-b border-slate-800/60 bg-slate-900/40 px-6 py-4">
@@ -31,7 +37,7 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-75"></span>
             <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-500"></span>
           </span>
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">Receiving</span>
+          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">{connected ? "Receiving" : "Offline"}</span>
         </div>
       </div>
 
@@ -41,7 +47,7 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
         <div className="col-span-1">Source IP</div>
         <div className="col-span-1">Dest IP</div>
         <div className="col-span-1">Proto</div>
-        <div className="col-span-1">Risk</div>
+        <div className="col-span-1">{windowScores ? "Window / rule" : "Risk"}</div>
         <div className="col-span-1 text-right">Latency</div>
       </div>
 
@@ -55,12 +61,12 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
         ) : (
           <AnimatePresence initial={false}>
             {events.map((evt, idx) => {
-              const isHighRisk = evt.prob > 0.7 || evt.rule_triggered === true;
-              const isMediumRisk = !isHighRisk && evt.prob > 0.4 && evt.prob <= 0.7;
+              const isHighRisk = (evt.prob ?? 0) > 0.7 || evt.rule_triggered === true;
+              const isMediumRisk = !isHighRisk && (evt.prob ?? 0) > 0.4 && (evt.prob ?? 0) <= 0.7;
 
               return (
                 <motion.div
-                  key={`${evt.timestamp}-${evt.src}-${evt.dst}-${idx}`}
+                  key={evt.id ?? `${evt.timestamp}-${evt.src}-${evt.dst}-${idx}`}
                   initial={{ opacity: 0, x: -20, backgroundColor: isHighRisk ? 'rgba(244, 63, 94, 0.2)' : 'transparent' }}
                   animate={{ opacity: 1, x: 0, backgroundColor: 'transparent' }}
                   exit={{ opacity: 0, scale: 0.95 }}
@@ -98,11 +104,11 @@ export function LiveDetectionFeed({ events }: LiveDetectionFeedProps) {
                     >
                       {evt.rule_triggered && evt.threat_type
                         ? THREAT_LABELS[evt.threat_type] || evt.threat_type
-                        : `${(evt.prob * 100).toFixed(1)}%`}
+                        : evt.dropped ? "Dropped" : evt.prob === null ? "—" : `${(evt.prob * 100).toFixed(1)}%`}
                     </span>
                   </div>
                   <div className="col-span-1 text-right text-slate-500">
-                    {evt.latency.toFixed(2)}ms
+                    {evt.latency === null ? "—" : `${evt.latency.toFixed(2)}ms`}
                   </div>
                 </motion.div>
               );

@@ -1,22 +1,26 @@
 import os
+from typing import Literal
 from queue import Queue
 from threading import Thread
 import time
 import asyncio
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from queue import Full
 from pyngrok import ngrok
 import uvicorn
 from contextlib import asynccontextmanager
 
+from gateway import router as gateway_router
 from packet_consumer import consumer
 from websocket_manager import manager
 from attack_generator import simulate_attack
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if not thread.is_alive():
+        thread.start()
     # Capture the current running event loop and pass it to manager
     manager.set_loop(asyncio.get_running_loop())
     yield
@@ -25,6 +29,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(gateway_router)
 que = Queue(maxsize=10000)
 
 app.add_middleware(
@@ -64,6 +69,13 @@ class Packet(BaseModel):
     fin_count: int
     rst_count: int
     psh_count: int
+    # Optional capture metadata for scoring. Previous senders still get rule checks.
+    ttl: int | None = Field(default=None, ge=0, le=255)
+    ip_length: int | None = Field(default=None, ge=20, le=65535)
+    header: int | None = Field(default=None, ge=20, le=60)
+    client_mac: str | None = None
+    direction: Literal["in", "out"] | None = None
+    urg_count: int = 0
 
 @app.on_event("startup")
 async def startup_event():
@@ -79,7 +91,7 @@ def check():
 @app.post("/post")
 def add_queue(packet: Packet):
     data = packet.dict()
-    data["timestamp"] = time.time()
+    # Keep sender capture time; arrival time includes transport and queue delays.
     # print("RECEIVED:", data)
 
     try:
@@ -104,7 +116,6 @@ async def websocket_endpoint(websocket: WebSocket):
         manager.disconnect(websocket)
 
 if __name__ == "__main__":
-    thread.start()
     ngrok_token = os.getenv("NGROK_AUTH_TOKEN", "39l7IwYzLu8ES1D9UFeV1NoK1e6_2xqPcy6LAp3Tgc6Sv1Eun")
     try:
         ngrok.set_auth_token(ngrok_token)

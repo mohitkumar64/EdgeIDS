@@ -1,5 +1,4 @@
 import { Activity, Shield, AlertTriangle, Menu } from "lucide-react";
-import Link from "next/link";
 
 interface TopNavBarProps {
   isConnected: boolean;
@@ -58,13 +57,6 @@ export function TopNavBar({ isConnected, throughput }: TopNavBarProps) {
 
           {/* Alerts / Mobile Menu */}
           <div className="flex items-center gap-3 border-l border-[#1e293b] pl-4 md:pl-6">
-            <Link
-              href="/attack"
-              className="text-xs font-mono text-rose-400 hover:text-rose-300 border border-rose-500/20 hover:border-rose-400/40 bg-rose-500/5 hover:bg-rose-500/10 px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5"
-            >
-              <AlertTriangle className="h-3.5 w-3.5 text-rose-400 animate-pulse" />
-              Attack Panel
-            </Link>
             <button className="relative rounded-full p-2 hover:bg-[#1e293b] transition-colors hidden sm:block">
               <AlertTriangle className="h-5 w-5 text-[#8c909f]" />
               <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#3b82f6] shadow-[0_0_8px_#3b82f6]"></span>

@@ -1,54 +1,17 @@
-# import time
-# import numpy as np
-# from feature_engineering import build_feature_vector
-# from inference import predict_one
-
-
-# def consumer( que):
-#     # global shared_buffer
-
-#     while True:
-#         try:
-#             packet = que.get()
-
-#             feat = build_feature_vector(packet)
-#             print( "feat " , feat)
-#             print(np.min(feat), np.max(feat))
-#             prob, lat = predict_one(feat)
-#             is_attack = prob > 0.5
-#             row = {
-#                "timestamp": time.time(),
-#                 "src": packet.get("src_ip"),
-#                 "dst": packet.get("dst_ip"),
-#                 "proto": (packet.get("protocol", "")),
-#                 "prob": prob, 
-#                 "latency": lat
-#                 # "type": traffic_type(prob),
-#                 # "risk": risk_level(prob),
-#                 # "status": "ATTACK" if is_attack else "SAFE"
-#             }
-
-#             # shared_buffer.append(row)
-       
-#             # if len(shared_buffer) > 20:
-#             #     del shared_buffer[:-20]
-#             print(row)    
-#         except Exception as e:
-#             print("🔥 CONSUMER ERROR:", e)
-
+import logging
 import time
-import numpy as np
+from types import SimpleNamespace
 
-from feature_engineering import build_feature_vector
-from inference import predict_one
+from live_model import BinaryModel, Extractor
 from websocket_manager import manager
 from rules_detector import RulesEngine
 
-flow_state = {}
 rules_engine = RulesEngine()
 
 
 def consumer(que):
+    extractor = Extractor()
+    model = None
 
     while True:
 
@@ -74,93 +37,24 @@ def consumer(que):
                 print("🚨 RULE TRIGGERED:", alert_event)
                 manager.broadcast_sync(alert_event)
 
-            key = (
-                packet["src_ip"],
-                packet["dst_ip"],
-                packet["protocol"]
-            )
-
-            # -------------------------
-            # CREATE FLOW
-            # -------------------------
-
-            if key not in flow_state:
-
-                flow_state[key] = {
-                    "packets": [],
-                    "start": time.time()
-                }
-
-            # -------------------------
-            # APPEND PACKET
-            # -------------------------
-
-            flow_state[key]["packets"].append(packet)
-            print(
-                key,
-                len(flow_state[key]["packets"])
-            )
-
-            packets = flow_state[key]["packets"]
-
-            # -------------------------
-            # WAIT FOR FLOW TO GROW
-            # -------------------------
-
-            if len(packets) < 10:
+            if any(packet.get(field) is None for field in ("ip_length", "ttl", "header", "client_mac", "direction")):
                 continue
-
-            # -------------------------
-            # BUILD FEATURES
-            # -------------------------
-
-            feat = build_feature_vector(packets)
-
-            print("feat", feat)
-
-            print(
-                np.min(feat),
-                np.max(feat)
-            )
-
-            # -------------------------
-            # INFERENCE
-            # -------------------------
-
-            prob, lat = predict_one(feat)
-
-            row = {
-
-                "timestamp": time.time(),
-
-                "src": packet["src_ip"],
-
-                "dst": packet["dst_ip"],
-
-                "proto": packet["protocol"],
-
-                "prob": float(prob),
-
-                "latency": float(lat)
-            }
-
-            print("event "  , row)
-
-            # -------------------------
-            # BROADCAST TO CLIENTS
-            # -------------------------
-
-            manager.broadcast_sync(row)
-
-            # -------------------------
-            # RESET FLOW
-            # -------------------------
-
-            flow_state[key]["packets"] = packets[-50:]
-
-        except Exception as e:
-
-            print(
-                "🔥 CONSUMER ERROR:",
-                e
-            )
+            proto = {"TCP": 6, "UDP": 17, "ICMP": 1}.get(packet["protocol"].upper())
+            if proto is None:
+                continue
+            flags = sum(bit for name, bit in (("fin",1),("syn",2),("rst",4),("psh",8),("ack",16),("urg",32))
+                        if packet.get(name + "_count", 0))
+            sample = SimpleNamespace(mac=packet["client_mac"], src=packet["src_ip"], dst=packet["dst_ip"],
+                sport=packet["src_port"], dport=packet["dst_port"], direction=packet["direction"], proto=proto,
+                us=round(packet["timestamp"]*1e6), header=packet["header"], size=packet["ip_length"],
+                flags=flags, ttl=packet["ttl"])
+            _, raw = extractor.add(sample)
+            if raw is not None:
+                if model is None:
+                    model = BinaryModel()
+                started = time.perf_counter()
+                score = model.score(raw)
+                manager.broadcast_sync(dict(timestamp=packet["timestamp"], src=sample.src, dst=sample.dst,
+                    proto=packet["protocol"], prob=score, latency=(time.perf_counter()-started)*1000))
+        except Exception:
+            logging.exception("Packet consumer failed")

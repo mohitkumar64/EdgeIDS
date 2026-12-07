@@ -1,9 +1,9 @@
 "use client";
 
-import { use, useEffect, useRef, useState, useMemo } from 'react';
+import { Component, type ReactNode, useEffect, useRef, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, useGLTF, useAnimations, Environment, Float, Sparkles, QuadraticBezierLine } from '@react-three/drei';
+import { OrbitControls, useGLTF, useAnimations, Float, Sparkles, QuadraticBezierLine } from '@react-three/drei';
 import * as THREE from 'three';
 import { Intel_One_Mono } from "next/font/google";
 import { gsap } from "gsap";
@@ -157,6 +157,13 @@ function EarthModel({ start }: { start: boolean }) {
   );
 }
 
+// Keep the entry button usable on devices without WebGL.
+class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 interface SplineIntroProps {
   onComplete: () => void;
   show: boolean;
@@ -223,11 +230,10 @@ export function SplineIntro({ onComplete, show }: SplineIntroProps) {
         >
           {/* 3D Scene */}
           <div className="absolute inset-0 z-0">
-            <Canvas camera={{ position: [0, 100, 90], fov: 45 }}>
+            <SceneBoundary><Canvas camera={{ position: [0, 100, 90], fov: 45 }}>
               <ambientLight intensity={0.5} />
               <directionalLight position={[10, 10, 5]} intensity={2} color="#3b82f6" />
               <directionalLight position={[-10, -10, -5]} intensity={1} color="#10b981" />
-              <Environment preset="night" />
 
               <Float speed={2} rotationIntensity={0.5} floatIntensity={1}>
                 <EarthModel start={start} />
@@ -241,7 +247,7 @@ export function SplineIntro({ onComplete, show }: SplineIntroProps) {
               />
 
               <Sparkles count={200} scale={12} size={2} speed={0.4} opacity={0.5} color="#3b82f6" />
-            </Canvas>
+            </Canvas></SceneBoundary>
           </div>
 
           {/* Overlay Content */}
@@ -260,6 +266,7 @@ export function SplineIntro({ onComplete, show }: SplineIntroProps) {
               </p>
 
               <button
+                disabled={start}
                 onClick={trigger}
                 className="mt-12 px-8 py-3 border border-[#3b82f6]/50 rounded-full text-[#dae2fd] font-mono text-xs uppercase tracking-widest hover:bg-[#3b82f6]/20 hover:border-[#3b82f6] transition-all pointer-events-auto shadow-[0_0_30px_rgba(59,130,246,0.3)] backdrop-blur-md relative overflow-hidden group"
               >
