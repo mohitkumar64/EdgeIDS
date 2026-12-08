@@ -89,6 +89,16 @@ class GatewayTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(st["rules"], [])
             self.assertEqual(st["report"]["drops"], 7)
             self.assertEqual(st["activity"][0]["packets"], 30)
+            self.assertEqual(st["scores"][0]["minute_hits"], 3)
+            await self.api("clear-stats", {})
+            await self.batch(ws)
+            for _ in range(40):
+                after = await self.api("status")
+                if len(after["scores"]) > len(st["scores"]):
+                    break
+                await asyncio.sleep(.05)
+            self.assertEqual(after["scores"][0]["minute_hits"], 1)
+            self.assertEqual(after["scores"][0]["evidence"], 1)
             manual = dict(client_mac=MAC, remote_ip="203.0.113.8")
             await self.api("block", dict(manual, seconds=10))
             self.assertEqual((await self.snapshot(ws))["rules"][0]["source"], "manual")

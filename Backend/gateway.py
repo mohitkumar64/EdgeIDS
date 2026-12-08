@@ -126,6 +126,8 @@ model_state = "Loading"
 packet_feed = deque(maxlen=100)
 decisions = deque(maxlen=80)
 evidence = OrderedDict()
+minute_hits = OrderedDict()
+MINUTE_TARGET = 3
 awaiting_ack = {}
 enforcement_history = deque(maxlen=64)
 suppressed = {}
@@ -168,6 +170,7 @@ def reset_evidence():
     global generation
     generation += 1
     evidence.clear()
+    minute_hits.clear()
     extractor.flows.clear()
 
 
@@ -219,7 +222,20 @@ def record_score(key, score, captured, enqueued, window_rules):
                 mode=policy.mode, action="Observed", latency_ms=None, rule_matches=window_rules,
                 threshold=policy.threshold)
     decisions.appendleft(item)
-    if not math.isfinite(score) or now-enqueued > 5 or score < policy.threshold or forbidden(pair[1]):
+    if not math.isfinite(score) or now-enqueued > 5 or forbidden(pair[1]):
+        evidence.pop(key, None)
+        return
+    hits = minute_hits.pop(pair, deque(maxlen=MINUTE_TARGET))
+    while hits and (captured - hits[0] > 60_000_000 or captured < hits[-1]):
+        hits.popleft()
+    if score >= policy.threshold and suppressed.get(pair, 0) <= now:
+        hits.append(captured)
+    if hits:
+        minute_hits[pair] = hits
+        if len(minute_hits) > 256:
+            minute_hits.popitem(last=False)
+    item["minute_hits"] = len(hits)
+    if score < policy.threshold:
         evidence.pop(key, None)
         return
     previous_time, streak = evidence.pop(key, (captured, 0))
@@ -228,7 +244,13 @@ def record_score(key, score, captured, enqueued, window_rules):
     if len(evidence) > 256:
         evidence.popitem(last=False)
     item["evidence"] = streak
-    if streak < policy.windows or policy.mode != "automatic" or suppressed.get(pair, 0) > now:
+    if streak >= policy.windows:
+        item["trigger"] = "Consecutive high scores"
+    elif len(hits) == MINUTE_TARGET:
+        item["trigger"] = "3 high scores in 60 seconds"
+    else:
+        return
+    if policy.mode != "automatic" or suppressed.get(pair, 0) > now:
         return
     try:
         state = rule_state("AUTO", pair, policy.seconds)
@@ -236,6 +258,7 @@ def record_score(key, score, captured, enqueued, window_rules):
         item["action"] = exc.detail
         return
     evidence.pop(key, None)
+    minute_hits.pop(pair, None)
     if state:
         item["action"] = "Block requested"
         item["version"] = state["version"]
@@ -270,6 +293,12 @@ async def unblock(rule: RuleKey):
     return state
 
 
+@router.post("/clear-stats", dependencies=[Depends(admin)])
+async def clear_stats():
+    reset_evidence()
+    return await status()
+
+
 @router.get("/status", dependencies=[Depends(admin)])
 async def status():
     return dict(connected=session is not None, boot=boot, applied_version=applied,
@@ -282,12 +311,14 @@ async def status():
 def ingest(batch):
     global received, lost, gaps, last_seq, latest, scoring_lost
     if batch.lost != lost:
+        scans.clients.clear()
         reset_evidence()
     lost = batch.lost
     for p in batch.samples:
         if p.seq <= last_seq:
             continue
         if p.seq != last_seq + 1:
+            scans.clients.clear()
             reset_evidence()
         gaps += p.seq - last_seq - 1
         last_seq = p.seq
@@ -364,6 +395,7 @@ async def gateway_socket(ws: WebSocket):
         poll_at = 0
         while True:
             if time.monotonic() >= poll_at:
+                scans.review()
                 state = rule_state()
                 if sent != state["version"]:
                     await ws.send_json(dict(type="SYNC_RULES", **state))

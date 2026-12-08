@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {DetectionPolicy, type DetectionStatus} from "./DetectionPolicy";
 
 import { ModelScoreFeed, HybridSummary } from "./ModelScoreFeed";
@@ -55,6 +55,7 @@ export default function GatewayDashboard() {
   const [token, setToken] = useState("");
   const [input, setInput] = useState("");
   const [snapshot, setGateway] = useState<Gateway | null>(null);
+  const resetVersion = useRef(0);
   const [baseline, setBaseline] = useState<Gateway | null>(null);
   const gateway = snapshot && baseline ? sinceReset(snapshot, baseline) : snapshot;
   const [error, setError] = useState("");
@@ -80,17 +81,32 @@ export default function GatewayDashboard() {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
+      const version = resetVersion.current;
       try {
         const value = await request("status");
-        if (!stopped) { setGateway(value); setError(""); }
+        if (!stopped && version === resetVersion.current) { setGateway(value); setError(""); }
       } catch (e) {
-        if (!stopped) { setError(String(e)); setGateway(null); }
+        if (!stopped && version === resetVersion.current) { setError(String(e)); setGateway(null); }
       }
       if (!stopped) timer = setTimeout(poll, 1500);
     }
     void poll();
     return () => { stopped = true; clearTimeout(timer); };
   }, [request, token]);
+  async function clearStats() {
+    setBusy(true);
+    try {
+      const cleared = await request("clear-stats", {});
+      resetVersion.current++;
+      setGateway(cleared);
+      setBaseline(cleared);
+      setNotice("");
+    } catch (e) {
+      setNotice(`Could not clear stats: ${String(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function change(path: string, body: object) {
     setBusy(true);
     try {
@@ -108,7 +124,7 @@ export default function GatewayDashboard() {
     <div className="mx-auto max-w-[1600px] space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div><p className="font-mono text-sm text-sky-300">EdgeIDS / edgeids-01</p><h1 className="text-3xl font-semibold">Gateway control</h1></div>
-        {snapshot && <button className={button} type="button" onClick={()=>{setBaseline(snapshot); setNotice("");}}>Clear stats</button>}
+        {snapshot && <button className={button} type="button" disabled={busy} onClick={clearStats}>Clear stats</button>}
       </header>
       {!gateway && <form className={panel+" flex flex-wrap items-end gap-3"} onSubmit={e => {e.preventDefault(); setToken(input);}}>
         <label>Admin token<br/><input className={field} type="password" required value={input} onChange={e=>setInput(e.target.value)}/></label>
